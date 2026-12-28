@@ -25,4 +25,3 @@ CREATE TABLE triage_tickets (
     status VARCHAR(20) DEFAULT 'pending_approval',
     created_at TIMESTAMP DEFAULT NOW()
 );
-d

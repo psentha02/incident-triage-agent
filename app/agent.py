@@ -1,10 +1,17 @@
 """Core LLM tool-calling loop."""
+import os
+
 import anthropic
+from dotenv import load_dotenv
+
 from app.schemas import TriageDecision
 from app.tools import TOOL_DEFINITIONS, execute_tool
 
+load_dotenv()
+
 client = anthropic.Anthropic()  # Automatically reads ANTHROPIC_API_KEY from .env
-MODEL_NAME = "claude-sonnet-5-5"
+DEFAULT_MODEL = "claude-sonnet-5-5"
+MODEL_NAME = os.getenv("ANTHROPIC_MODEL") or DEFAULT_MODEL
 
 SYSTEM_PROMPT = """You are an Enterprise Incident Triage Agent.
 

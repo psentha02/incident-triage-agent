@@ -46,7 +46,6 @@ You need Python 3, Docker, an Anthropic API key and a Voyage AI API key.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install voyageai pgvector python-dotenv   # not yet listed in requirements.txt
 ```
 
 ### 2. Configure
@@ -58,41 +57,25 @@ cp .env.example .env
 | Variable | Purpose |
 |----------|---------|
 | `ANTHROPIC_API_KEY` | Claude API access |
-| `ANTHROPIC_MODEL` | Not read yet. The model is set as `MODEL_NAME` in `app/agent.py` |
+| `ANTHROPIC_MODEL` | Claude model to use. Defaults to `claude-sonnet-5-5` if empty |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Used by `docker-compose.yml` to create the database |
 | `DATABASE_URL` | `postgresql://USER:PASSWORD@localhost:5433/DB`, matching the three values above |
 | `VOYAGE_API_KEY` | Runbook embeddings |
 
-### 3. Start the database and load the schema
+### 3. Start the database
 
 ```bash
 docker compose up -d --wait
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < scripts/schema.sql
 ```
 
 ### 4. Seed data
 
-Runbooks (8 entries, RB-101 to RB-108):
-
 ```bash
-python scripts/seed_runbooks.py
+python scripts/seed_db.py         # creates the tables, adds 5 sample customers and 5 service statuses
+python scripts/seed_runbooks.py   # creates the runbooks table, adds RB-101 to RB-108
 ```
 
-Customers and service health have no seed script yet (`scripts/seed_db.py` is empty). Open a database shell:
-
-```bash
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-```
-
-Then add some sample rows:
-
-```sql
-INSERT INTO customers (id, name, tier, sla_minutes)
-VALUES ('cust_acme', 'Acme Corp', 'enterprise', 30);
-
-INSERT INTO service_health (service_name, status, last_incident_summary)
-VALUES ('webhook-worker', 'degraded', 'Delivery queue backlog is growing');
-```
+`seed_db.py` does not overwrite rows that already exist.
 
 ### 5. Run
 
@@ -126,9 +109,9 @@ app/
   db.py        Placeholder
   models.py    Placeholder
 scripts/
-  schema.sql         Customer, service health and ticket tables
+  schema.sql         Table definitions (also embedded in seed_db.py)
   seed_runbooks.py   Creates and fills the runbooks table
-  seed_db.py         Placeholder
+  seed_db.py         Creates the tables and adds sample customers and service health
 evals/               Empty
 ```
 
@@ -138,5 +121,4 @@ evals/               Empty
 - Error responses include internal exception text.
 - A `customer_id` that is not in the `customers` table makes `/triage` fail when the ticket is saved.
 - `affected_services`, `requires_immediate_page` and `matched_runbook_ids` are returned by the API but not saved.
-- `scripts/schema.sql` ends with a stray `d`, so `psql` reports a syntax error after creating the tables.
-- `requirements.txt` is missing `voyageai`, `pgvector` and `python-dotenv`.
+- The table definitions are duplicated in `scripts/schema.sql` and `scripts/seed_db.py`.
