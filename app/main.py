@@ -1,21 +1,16 @@
 """FastAPI entrypoint and /triage endpoint."""
 
-import os
-import psycopg
-from psycopg.rows import dict_row
-from fastapi import FastAPI, HTTPException
-from dotenv import load_dotenv
-
 import json
 from pathlib import Path
-from fastapi.staticfiles import StaticFiles
+
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-from app.schemas import TriageRequest, TriageTicketResponse
+from app import tickets
 from app.agent import run_triage_agent
-
-load_dotenv()
-DATABASE_URL = os.getenv("DATABASE_URL")
+from app.metrics import summarize_traces
+from app.schemas import TriageRequest, TriageTicketResponse
 
 app = FastAPI(title="Enterprise Incident Triage Agent")
 
@@ -29,17 +24,11 @@ def serve_dashboard():
 
 @app.get("/tickets")
 def list_tickets():
-    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
-        rows = conn.execute(
-            """
-            SELECT id, raw_input, customer_id, severity, assigned_team,
-                   root_cause_hypothesis, draft_response, status, created_at
-            FROM triage_tickets
-            ORDER BY id DESC
-            LIMIT 20;
-            """
-        ).fetchall()
-    return rows
+    return tickets.list_tickets()
+
+@app.get("/metrics")
+def get_metrics():
+    return summarize_traces(tickets.list_traces())
 
 @app.get("/evals/report")
 def get_eval_report():
@@ -54,6 +43,10 @@ def health_check():
 
 @app.post("/triage", response_model=TriageTicketResponse)
 def create_triage_ticket(payload: TriageRequest):
+    # Checked first so an unknown ID never costs a model call.
+    if payload.customer_id and not tickets.customer_exists(payload.customer_id):
+        raise HTTPException(status_code=422, detail=f"Unknown customer_id '{payload.customer_id}'")
+
     try:
         decision, trace = run_triage_agent(
             raw_input=payload.raw_input,
@@ -62,27 +55,7 @@ def create_triage_ticket(payload: TriageRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Agent execution failed: {str(e)}")
 
-    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
-        row = conn.execute(
-            """
-            INSERT INTO triage_tickets (
-                raw_input, customer_id, severity, assigned_team,
-                root_cause_hypothesis, draft_response, status
-            )
-            VALUES (%s, %s, %s, %s, %s, %s, 'pending_approval')
-            RETURNING id, customer_id, status
-            """,
-            (
-                payload.raw_input,
-                payload.customer_id,
-                decision.severity,
-                decision.assigned_team,
-                decision.root_cause_hypothesis,
-                decision.draft_customer_response,
-            )
-        ).fetchone()
-        conn.commit()
-
+    row = tickets.insert_ticket(payload.raw_input, payload.customer_id, decision, trace)
     return TriageTicketResponse(
         id=row["id"],
         customer_id=row["customer_id"],
@@ -92,19 +65,9 @@ def create_triage_ticket(payload: TriageRequest):
 
 @app.post("/tickets/{ticket_id}/approve")
 def approve_ticket(ticket_id: int):
-    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
-        row = conn.execute(
-            """
-            UPDATE triage_tickets
-            SET status = 'approved'
-            WHERE id = %s
-            RETURNING id, status, assigned_team, severity
-            """,
-            (ticket_id,)
-        ).fetchone()
-        conn.commit()
-
-    if not row:
+    outcome, row = tickets.approve_ticket(ticket_id)
+    if outcome == "not_found":
         raise HTTPException(status_code=404, detail="Ticket not found")
+    if outcome == "conflict":
+        raise HTTPException(status_code=409, detail="Ticket is already approved")
     return row
-

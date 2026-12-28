@@ -40,6 +40,11 @@ def main():
                 "team_match": team_ok,
                 "runbook_match": rb_ok,
             },
+            "expected": {
+                "severity": case["expected_severity"],
+                "team": case["expected_team"],
+                "runbook_id": case["expected_runbook_id"],
+            },
             "actual": decision.model_dump(),
             "trace": trace,
         })
