@@ -21,7 +21,7 @@ def health_check():
 @app.post("/triage", response_model=TriageTicketResponse)
 def create_triage_ticket(payload: TriageRequest):
     try:
-        decision = run_triage_agent(
+        decision, trace = run_triage_agent(
             raw_input=payload.raw_input,
             customer_id=payload.customer_id
         )

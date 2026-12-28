@@ -1,0 +1,92 @@
+[
+  {
+    "id": "TC-01",
+    "description": "Enterprise customer hit by active webhook outage",
+    "customer_id": "cust_acme",
+    "raw_input": "Our webhooks have been failing for 20 minutes and events are piling up!",
+    "expected_severity": "SEV1",
+    "expected_team": "platform-infra",
+    "expected_runbook_id": "RB-101"
+  },
+  {
+    "id": "TC-02",
+    "description": "Free-tier user hit by active webhook outage",
+    "customer_id": "cust_hobby",
+    "raw_input": "None of my webhook events are delivering right now.",
+    "expected_severity": "SEV2",
+    "expected_team": "platform-infra",
+    "expected_runbook_id": "RB-101"
+  },
+  {
+    "id": "TC-03",
+    "description": "Enterprise customer with 15-min SLA hit by degraded auth-service",
+    "customer_id": "cust_stark",
+    "raw_input": "Our users keep getting randomly logged out with 401 errors when refreshing tokens.",
+    "expected_severity": "SEV1",
+    "expected_team": "auth-security",
+    "expected_runbook_id": "RB-102"
+  },
+  {
+    "id": "TC-04",
+    "description": "Growth customer hit by degraded auth-service",
+    "customer_id": "cust_initech",
+    "raw_input": "Seeing intermittent 401 unauthorized responses on our OAuth token endpoint.",
+    "expected_severity": "SEV2",
+    "expected_team": "auth-security",
+    "expected_runbook_id": "RB-102"
+  },
+  {
+    "id": "TC-05",
+    "description": "Enterprise customer with isolated SSL cert issue on healthy service",
+    "customer_id": "cust_globex",
+    "raw_input": "Webhook deliveries to our endpoint started throwing SSLCertVerificationError after we rotated our cert.",
+    "expected_severity": "SEV1",
+    "expected_team": "platform-infra",
+    "expected_runbook_id": "RB-107"
+  },
+  {
+    "id": "TC-06",
+    "description": "Free-tier customer with billing invoice sync delay",
+    "customer_id": "cust_hobby",
+    "raw_input": "I paid my invoice via Stripe an hour ago but my account still says pending.",
+    "expected_severity": "SEV3",
+    "expected_team": "billing",
+    "expected_runbook_id": "RB-103"
+  },
+  {
+    "id": "TC-07",
+    "description": "Enterprise customer hitting 504 timeouts on large ingestion payloads",
+    "customer_id": "cust_acme",
+    "raw_input": "POST /v1/events is returning 504 Gateway Timeout whenever we send 6MB JSON batches.",
+    "expected_severity": "SEV3",
+    "expected_team": "core-api",
+    "expected_runbook_id": "RB-104"
+  },
+  {
+    "id": "TC-08",
+    "description": "Unknown customer reporting dashboard query spin/timeouts",
+    "customer_id": null,
+    "raw_input": "Our analytics reporting dashboards just spin forever and time out on exports.",
+    "expected_severity": "SEV3",
+    "expected_team": "platform-infra",
+    "expected_runbook_id": "RB-105"
+  },
+  {
+    "id": "TC-09",
+    "description": "Enterprise Okta SSO SAML clock skew rejection",
+    "customer_id": "cust_stark",
+    "raw_input": "Enterprise SSO logins via Okta are failing with Invalid SAML assertion timestamp.",
+    "expected_severity": "SEV1",
+    "expected_team": "auth-security",
+    "expected_runbook_id": "RB-106"
+  },
+  {
+    "id": "TC-10",
+    "description": "Enterprise false 429 rate limit errors on healthy core-ingest",
+    "customer_id": "cust_globex",
+    "raw_input": "We are getting 429 Too Many Requests even though we are at 10% of our contracted API limit.",
+    "expected_severity": "SEV3",
+    "expected_team": "core-api",
+    "expected_runbook_id": "RB-108"
+  }
+]

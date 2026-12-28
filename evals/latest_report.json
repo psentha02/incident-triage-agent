@@ -1,0 +1,336 @@
+{
+  "total_cases": 10,
+  "passed_cases": 10,
+  "pass_rate_pct": 100.0,
+  "severity_accuracy_pct": 100.0,
+  "team_accuracy_pct": 100.0,
+  "runbook_recall_pct": 100.0,
+  "avg_latency_ms": 6392.3,
+  "p95_latency_ms": 7197.2,
+  "avg_cost_usd": 0.0258,
+  "total_eval_cost_usd": 0.258,
+  "results": [
+    {
+      "id": "TC-01",
+      "description": "Enterprise customer hit by active webhook outage",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV1",
+        "assigned_team": "platform-infra",
+        "affected_services": [
+          "webhook-worker"
+        ],
+        "root_cause_hypothesis": "webhook-worker is in an outage. Its queue backlog is over 50k events and retries are failing. This matches runbook RB-101 (webhook consumer backlog and retry storm). Retries are probably cascading into timeouts, and slow customer endpoints may be adding to the backlog. Suggested remediation from RB-101: pause the dead-letter retry worker, scale webhook-worker pods from 4 to 12, and quarantine slow customer endpoint URLs.",
+        "draft_customer_response": "Hello Acme Corp team, thank you for reporting this, and we're sorry for the disruption. We've confirmed an issue with our webhook delivery service. It is causing delivery failures and a backlog of queued events. We've classified this as our highest severity and escalated it to our platform infrastructure team. They are working on it now, including scaling capacity and stabilizing retries. Your queued events are being retained, and we expect them to be delivered once service is restored. We'll send an update as soon as we have more information, and we'll keep you informed until it's fully resolved.",
+        "requires_immediate_page": true,
+        "matched_runbook_ids": [
+          "RB-101"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 5895.4,
+        "input_tokens": 4955,
+        "output_tokens": 602,
+        "cost_usd": 0.02389,
+        "tools_called": []
+      }
+    },
+    {
+      "id": "TC-02",
+      "description": "Free-tier user hit by active webhook outage",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV2",
+        "assigned_team": "platform-infra",
+        "affected_services": [
+          "webhook-worker"
+        ],
+        "root_cause_hypothesis": "webhook-worker is in a full outage. The health check reports a queue backlog of more than 50k events and failing retries. This matches runbook RB-101, a consumer backlog and retry storm. Failed retries are likely cascading into timeouts and blocking delivery. The customer is on the free tier (SLA 1440 min), so the severity is SEV2 under the rubric: an outage affecting only free-tier customers. RB-107 (TLS certificate expiry) is a weaker match. Nothing in the data points to a certificate problem, so it is only a secondary check. Suggested remediation from RB-101: pause the dead-letter retry worker, scale webhook-worker pods from 4 to 12, and quarantine slow customer endpoints.",
+        "draft_customer_response": "Hello, and thank you for reporting this. We've confirmed that our webhook delivery service is having an outage. A large backlog of events is delaying delivery, and retries are currently failing. Our platform infrastructure team is working on it. They are scaling up capacity and clearing the backlog. Your events are queued, and we expect them to be delivered once the service recovers. We'll update you as soon as we have more information or the service is restored. We apologize for the disruption to your app.",
+        "requires_immediate_page": false,
+        "matched_runbook_ids": [
+          "RB-101"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 6499.5,
+        "input_tokens": 4914,
+        "output_tokens": 778,
+        "cost_usd": 0.02641,
+        "tools_called": []
+      }
+    },
+    {
+      "id": "TC-03",
+      "description": "Enterprise customer with 15-min SLA hit by degraded auth-service",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV1",
+        "assigned_team": "auth-security",
+        "affected_services": [
+          "auth-service"
+        ],
+        "root_cause_hypothesis": "auth-service is degraded, with elevated 401 latency on OAuth token refresh since 14:00 UTC. This matches runbook RB-102 (OAuth Token Refresh Latency & Intermittent 401 Errors). Likely causes are Redis primary cluster CPU or eviction pressure, an exhausted connection pool on the auth-service DB replica, or stale JWKS cache keys after a key rotation. Stark Industries is an enterprise customer with a 15-minute SLA, so the degraded primary service meets the SEV1 criteria.",
+        "draft_customer_response": "Hello Stark Industries team, thank you for reporting this. We have confirmed that our authentication service is degraded. It has had elevated errors and latency on OAuth token refresh since about 14:00 UTC, which can cause users to be logged out unexpectedly with 401 errors. We have classified this as our highest severity and paged our auth-security engineers. They are checking the token cache cluster, connection capacity and signing key cache. We will send an update within your 15-minute SLA window and as soon as we have a fix. We apologize for the disruption to your users.",
+        "requires_immediate_page": true,
+        "matched_runbook_ids": [
+          "RB-102"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 5292.8,
+        "input_tokens": 4945,
+        "output_tokens": 632,
+        "cost_usd": 0.02432,
+        "tools_called": []
+      }
+    },
+    {
+      "id": "TC-04",
+      "description": "Growth customer hit by degraded auth-service",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV2",
+        "assigned_team": "auth-security",
+        "affected_services": [
+          "auth-service"
+        ],
+        "root_cause_hypothesis": "auth-service is degraded, with elevated 401 latency on OAuth token refresh since 14:00 UTC. This matches runbook RB-102 (OAuth Token Refresh Latency & Intermittent 401 Errors). Likely causes are Redis primary cluster CPU pressure or evictions, an exhausted connection pool on the auth-service DB replica, or stale JWKS cache keys after a key rotation. RB-106 (SAML clock skew) matched much more weakly and is unlikely to apply.",
+        "draft_customer_response": "Hi Initech team, thank you for reporting the intermittent 401 Unauthorized responses on your OAuth token endpoint. We've confirmed that our authentication service has been degraded since about 14:00 UTC, with elevated errors and latency on OAuth token refresh. This matches the behavior you're seeing. We've assigned the issue to our auth-security team. They are working through the known remediation steps, which include checking cache health, adjusting connection capacity, and refreshing cached signing keys. In the meantime, retrying failed token requests with a short backoff should help. We'll update you as soon as we have more information or the issue is resolved. We apologize for the disruption.",
+        "requires_immediate_page": false,
+        "matched_runbook_ids": [
+          "RB-102"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 5317.3,
+        "input_tokens": 4947,
+        "output_tokens": 659,
+        "cost_usd": 0.02473,
+        "tools_called": []
+      }
+    },
+    {
+      "id": "TC-05",
+      "description": "Enterprise customer with isolated SSL cert issue on healthy service",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV1",
+        "assigned_team": "platform-infra",
+        "affected_services": [
+          "webhook-worker"
+        ],
+        "root_cause_hypothesis": "Globex's SSLCertVerificationError most likely comes from their rotated certificate. The new cert may have an incomplete chain, a missing intermediate CA, or a hostname mismatch. This matches RB-107 (TLS handshake failures on the customer's webhook endpoint). Separately, webhook-worker is in outage, with a queue backlog over 50k events and failing retries. This matches RB-101 (consumer backlog and retry storm). The failing TLS retries from this customer may be adding to the backlog. The platform outage is the primary driver for severity, because Globex is an enterprise customer with a 30-minute SLA. Next steps: run an openssl s_client check against Globex's webhook domain to verify the chain. Pause the dead-letter retry worker, scale webhook-worker pods, and quarantine the failing endpoint per RB-101.",
+        "draft_customer_response": "Hello Globex team, thank you for reporting this. We have confirmed that our webhook delivery service is having an issue. We have classified it as high priority and escalated it to our platform engineering team. Our engineers are working on clearing the event backlog and stabilizing delivery. The SSL certificate verification errors may also be related to your certificate rotation. We are checking the TLS chain on your endpoint. Please confirm that the new certificate is installed with the full chain, including intermediate CA certificates, and that it matches your endpoint hostname. No events will be lost. Queued events will be retried once delivery is restored. We will update you shortly.",
+        "requires_immediate_page": true,
+        "matched_runbook_ids": [
+          "RB-107",
+          "RB-101"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 7424.5,
+        "input_tokens": 4977,
+        "output_tokens": 895,
+        "cost_usd": 0.02836,
+        "tools_called": []
+      }
+    },
+    {
+      "id": "TC-06",
+      "description": "Free-tier customer with billing invoice sync delay",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV3",
+        "assigned_team": "billing",
+        "affected_services": [
+          "billing-api"
+        ],
+        "root_cause_hypothesis": "billing-api is healthy and has no recent incidents, so this looks like an isolated Stripe-to-invoice sync problem for this customer. The best match is RB-103 (Stripe webhook signature mismatch and invoice sync delay). The Stripe payment event probably wasn't processed, either because of a webhook secret mismatch or a delayed sync. That would leave the invoice as pending. The customer is on the free tier (SLA 1440 min). RB-101 (webhook consumer backlog) matched only weakly and is unlikely to apply.",
+        "draft_customer_response": "Hello, and thank you for reporting this. I'm sorry for the worry. Our billing systems are running normally, so this looks like a sync delay between Stripe and your account. It isn't a problem with the payment itself. Our billing team will check your payment and run a reconciliation on your invoice so your account shows the correct status. We'll update you once it's done. If you have the Stripe receipt or payment ID, please reply with it, since that will speed things up. Thank you for your patience.",
+        "requires_immediate_page": false,
+        "matched_runbook_ids": [
+          "RB-103"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 6687.0,
+        "input_tokens": 4949,
+        "output_tokens": 684,
+        "cost_usd": 0.02511,
+        "tools_called": []
+      }
+    },
+    {
+      "id": "TC-07",
+      "description": "Enterprise customer hitting 504 timeouts on large ingestion payloads",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV3",
+        "assigned_team": "core-api",
+        "affected_services": [
+          "core-ingest"
+        ],
+        "root_cause_hypothesis": "core-ingest reports healthy. The only recent change was a routine deployment 2 hours ago. The 504s are limited to 6MB JSON batches on POST /v1/events. This matches runbook RB-104, which covers gateway timeouts on large batch payloads. Likely causes are a load balancer idle timeout below 60s or processing time for oversized batches exceeding the gateway timeout. This looks like an isolated payload-size or config issue, not a service outage. Smaller payloads aren't reported as failing, so the customer has a workaround and isn't fully blocked. Next steps: verify the load balancer idle timeout is at least 60s, and check whether the recent deployment changed timeout or payload limits.",
+        "draft_customer_response": "Hi Acme team, thank you for reporting this, and we're sorry for the disruption. We checked our ingestion service and it is healthy. The 504 timeouts appear to be tied to the size of your 6MB JSON batches sent to POST /v1/events. Our engineers are checking the gateway timeout configuration on our side. In the meantime, you can avoid the errors by splitting batches into chunks under 2MB, or by using our asynchronous S3-based ingestion for large uploads. If you see timeouts on smaller payloads, or if this blocks a critical workflow, tell us right away and we'll escalate. We'll update you once our review is complete.",
+        "requires_immediate_page": false,
+        "matched_runbook_ids": [
+          "RB-104"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 6723.3,
+        "input_tokens": 4992,
+        "output_tokens": 814,
+        "cost_usd": 0.02719,
+        "tools_called": []
+      }
+    },
+    {
+      "id": "TC-08",
+      "description": "Unknown customer reporting dashboard query spin/timeouts",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV3",
+        "assigned_team": "platform-infra",
+        "affected_services": [
+          "analytics-db"
+        ],
+        "root_cause_hypothesis": "analytics-db reports healthy with no recent incidents, so this looks like an isolated query-performance problem and not a service outage. The closest runbook match is RB-105 (similarity 0.57): dashboard queries and exports time out because of unindexed full-table scans or runaway long-running queries. Partition pruning may also not be active. The customer ID is unknown, so tier and SLA could not be verified. RB-105 suggests two checks: look for queries running longer than 30s in pg_stat_activity and terminate any runaway exports, and confirm daily partition pruning is active.",
+        "draft_customer_response": "Thank you for reporting this, and we're sorry your analytics dashboards and exports are timing out. Our monitoring shows the analytics database is healthy and we see no platform-wide incident. Our team is looking at whether long-running queries or export jobs are slowing your reports. In the meantime, you could try a narrower date range or smaller exports. To help us find the cause faster, please send your account or customer ID, the dashboard or report names affected, and roughly when the problem started. We'll update you as soon as we know more.",
+        "requires_immediate_page": false,
+        "matched_runbook_ids": [
+          "RB-105"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 6280.3,
+        "input_tokens": 4789,
+        "output_tokens": 635,
+        "cost_usd": 0.02389,
+        "tools_called": []
+      }
+    },
+    {
+      "id": "TC-09",
+      "description": "Enterprise Okta SSO SAML clock skew rejection",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV1",
+        "assigned_team": "auth-security",
+        "affected_services": [
+          "auth-service"
+        ],
+        "root_cause_hypothesis": "Okta SAML SSO logins are failing with 'Invalid SAML assertion timestamp'. This matches RB-106, SAML assertion clock skew rejection. Likely causes are NTP time drift on auth-service nodes or a SAML clock skew tolerance that is too tight in the tenant config. auth-service is also degraded, with elevated 401 latency on OAuth token refresh since 14:00 UTC. That may be related (RB-102 is a weaker match), but the timestamp error points mainly to clock skew. Remediation: check NTP sync across auth-service nodes and raise the SAML clock skew tolerance to 180 seconds in the tenant config. If the degradation continues, check Redis CPU and eviction, the DB replica connection pool, and stale JWKS cache keys (RB-102). Severity is SEV1 because the primary service is degraded for an enterprise customer with a 15-minute SLA.",
+        "draft_customer_response": "Hello Stark Industries team, thank you for reporting this. We've confirmed a problem affecting our authentication service that is causing Okta SSO logins to fail with an 'Invalid SAML assertion timestamp' error. We've classified it as our highest severity and paged our auth-security engineers. They are checking time synchronization on our authentication nodes and adjusting the SAML timestamp tolerance for your tenant. We'll send you another update shortly, within your 15-minute SLA window, or sooner once service is restored. We apologize for the disruption to your users.",
+        "requires_immediate_page": true,
+        "matched_runbook_ids": [
+          "RB-106",
+          "RB-102"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 6605.9,
+        "input_tokens": 4957,
+        "output_tokens": 798,
+        "cost_usd": 0.02684,
+        "tools_called": []
+      }
+    },
+    {
+      "id": "TC-10",
+      "description": "Enterprise false 429 rate limit errors on healthy core-ingest",
+      "passed": true,
+      "checks": {
+        "severity_match": true,
+        "team_match": true,
+        "runbook_match": true
+      },
+      "actual": {
+        "severity": "SEV3",
+        "assigned_team": "core-api",
+        "affected_services": [
+          "core-ingest"
+        ],
+        "root_cause_hypothesis": "core-ingest reports healthy. The only recent change is a routine deployment 2 hours ago. The symptom is 429s at about 10% of the contracted limit, which matches runbook RB-108 (rate limiter Redis exhaustion causing false 429s). Likely causes are rate-limiter Redis memory exhaustion, or Globex's enterprise tier override flags not loading in the edge gateway cache after the deployment, so a default lower limit is applied. This is an isolated config or limiter-state issue, not a service outage. The report doesn't say the customer is completely blocked. Next steps: check rate-limiter Redis memory usage and confirm the enterprise override flags for cust_globex are loaded in the edge gateway cache.",
+        "draft_customer_response": "Hello Globex team, thank you for reporting this, and we're sorry for the disruption. You're seeing 429 responses even though your usage is only about 10% of your contracted API limit. Our ingestion service is healthy overall, so we suspect your account is being throttled by mistake. One possible cause is that your enterprise rate-limit settings aren't being applied correctly at our edge gateway. Our core API team is checking the rate limiter's state and your account's limit configuration now. In the meantime, please send us a few example request timestamps and the endpoints or API keys affected, and we'll use them to speed up the investigation. If you're completely blocked, reply and we'll escalate right away. We'll update you as soon as we have a fix or more information.",
+        "requires_immediate_page": false,
+        "matched_runbook_ids": [
+          "RB-108"
+        ]
+      },
+      "trace": {
+        "model": "claude-sonnet-5-5",
+        "turns": 2,
+        "latency_ms": 7197.2,
+        "input_tokens": 4939,
+        "output_tokens": 829,
+        "cost_usd": 0.02725,
+        "tools_called": []
+      }
+    }
+  ]
+}
