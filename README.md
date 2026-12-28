@@ -2,7 +2,7 @@
 
 A FastAPI service that uses Claude with tool calling to triage incident reports. It looks up the customer, checks service health and searches past runbooks, then saves a ticket that waits for human approval.
 
-**Status:** early work in progress. There are no tests or evals yet. See [Known gaps](#known-gaps).
+**Status:** early work in progress. There is a 10-case eval set but no unit tests. See [Known gaps](#known-gaps).
 
 ## How it works
 
@@ -21,15 +21,28 @@ A FastAPI service that uses Claude with tool calling to triage incident reports.
 
 The loop stops with an error after 5 model turns.
 
-### Severity rubric
+Each run also produces a trace: model, turns, latency, input and output tokens, estimated cost and tools called. The eval report includes it; the API does not return or store it. Cost uses the per-token rates set in `app/agent.py`.
+
+### Routing and severity
+
+The agent first picks a primary service from the symptom the user sees:
+
+| Symptom | Primary service | Team |
+|---------|-----------------|------|
+| Invoices, payments, Stripe sync, subscription tiers | `billing-api` | `billing` |
+| Customer webhook delivery | `webhook-worker` | `platform-infra` |
+| Login, OAuth, tokens, SSO | `auth-service` | `auth-security` |
+| API ingestion, payloads, rate limits | `core-ingest` | `core-api` |
+
+Severity is then judged against that service:
 
 | Severity | When |
 |----------|------|
-| SEV1 | Outage affecting an enterprise or growth customer, or degraded service for an enterprise customer with an SLA of 30 minutes or less |
-| SEV2 | Degraded service for a growth customer, or an outage affecting only free-tier customers |
-| SEV3 | Minor bugs, questions, or degraded performance affecting only free-tier customers |
+| SEV1 | Outage affecting an enterprise or growth customer; degraded service for an enterprise customer with an SLA of 30 minutes or less; or an enterprise customer completely blocked from core functionality |
+| SEV2 | Degraded service for a growth customer; an outage affecting only free-tier customers; or an outage where the customer is unknown |
+| SEV3 | Healthy service (isolated config or sync issue), or minor bugs or degraded performance affecting only free-tier customers |
 
-The rubric lives in the system prompt in `app/agent.py`, so the model applies it. Code does not enforce it.
+These rules live in the system prompt in `app/agent.py`, so the model applies them. Code does not enforce them.
 
 ### Services and teams
 
@@ -97,6 +110,16 @@ curl -X POST http://127.0.0.1:8000/tickets/1/approve
 
 `GET /health` returns `{"status": "ok"}`. It does not check the database or the APIs.
 
+## Evals
+
+With the database running and seeded, and from the repository root:
+
+```bash
+python -m evals.run_evals
+```
+
+This runs the cases in `evals/golden_dataset.json` against the live APIs, so it costs money. A case passes when severity, team and expected runbook all match. The run prints a summary and overwrites `evals/latest_report.json`.
+
 ## Project layout
 
 ```
@@ -112,7 +135,10 @@ scripts/
   schema.sql         Table definitions (also embedded in seed_db.py)
   seed_runbooks.py   Creates and fills the runbooks table
   seed_db.py         Creates the tables and adds sample customers and service health
-evals/               Empty
+evals/
+  golden_dataset.json  Test cases with expected results
+  run_evals.py         Eval runner
+  latest_report.json   Results of the last run
 ```
 
 ## Known gaps

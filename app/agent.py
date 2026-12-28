@@ -89,6 +89,7 @@ def run_triage_agent(raw_input: str, customer_id: str | None = None, max_turns: 
         tool_results = []
         for block in response.content:
             if block.type == "tool_use":
+                tools_called.append(block.name)
                 result_str = execute_tool(block.name, block.input)
                 tool_results.append({
                     "type": "tool_result",
