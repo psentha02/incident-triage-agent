@@ -67,8 +67,6 @@
       <button type="button" id="new-incident" class="primary" aria-expanded="false">New incident</button>
     </header>
 
-    <div id="load-error" class="banner" role="alert" hidden></div>
-
     <form id="incident-form" class="panel" hidden>
       <label for="customer">Customer</label>
       <select id="customer">
@@ -86,6 +84,7 @@
     </form>
 
     <main id="view-queue">
+      <div id="load-error" class="banner" role="alert" hidden></div>
       <div id="notice" class="banner" role="status" hidden></div>
       <p id="empty" class="panel muted" hidden>No tickets yet.</p>
       <div class="queue">
@@ -97,9 +96,11 @@
     <main id="view-performance" hidden>
       <h2>Live tickets</h2>
       <p class="muted">Speed and cost of real runs. Accuracy is unknown here, because live tickets have no known correct answer.</p>
+      <div id="live-error" class="banner" role="alert" hidden></div>
       <div id="live" class="stats"></div>
       <h2>Evals</h2>
       <p class="muted">The last run of the test set, scored against known answers.</p>
+      <div id="eval-error" class="banner" role="alert" hidden></div>
       <div id="eval-summary" class="stats"></div>
       <div id="eval-cases" class="cases"></div>
     </main>
@@ -244,6 +245,7 @@
       event.preventDefault();
       const button = byId("submit");
       button.disabled = true;
+      byId("report").readOnly = true;
       button.textContent = "Investigating...";
       setMessage("form-error", "");
       try {
@@ -261,6 +263,7 @@
         setMessage("form-error", `Triage failed. ${error.message}`);
       } finally {
         button.disabled = false;
+        byId("report").readOnly = false;
         button.textContent = "Run AI triage";
       }
     }
@@ -278,9 +281,9 @@
           stat("p95 latency", formatLatency(m.p95_latency_ms)),
           stat("Average cost", formatCost(m.avg_cost_usd)),
           stat("Total cost", formatCost(m.total_cost_usd)));
-        setMessage("load-error", "");
+        setMessage("live-error", "");
       } catch (error) {
-        setMessage("load-error", `Could not load live figures. ${error.message}`);
+        setMessage("live-error", `Could not load live figures. ${error.message}`);
       }
     }
 
@@ -310,11 +313,13 @@
       try {
         report = await api("/evals/report");
       } catch (error) {
-        if (error.status !== 404) return setMessage("load-error", `Could not load the eval report. ${error.message}`);
+        if (error.status !== 404) return setMessage("eval-error", `Could not load the eval report. ${error.message}`);
+        setMessage("eval-error", "");
         byId("eval-cases").replaceChildren();
         return byId("eval-summary").replaceChildren(
           el("p", { className: "muted" }, "No eval report found. Run python -m evals.run_evals."));
       }
+      setMessage("eval-error", "");
       byId("eval-summary").replaceChildren(
         stat(`Pass rate (${report.passed_cases}/${report.total_cases})`, formatPercent(report.pass_rate_pct)),
         stat("Severity accuracy", formatPercent(report.severity_accuracy_pct)),

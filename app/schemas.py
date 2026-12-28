@@ -1,5 +1,5 @@
 """Pydantic models for strict JSON output and API payloads."""
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Literal, List, Optional
 
 class TriageDecision(BaseModel):
@@ -17,6 +17,11 @@ class TriageDecision(BaseModel):
 class TriageRequest(BaseModel):
     raw_input: str = Field(min_length=5, description="Raw bug report, alert, or customer ticket")
     customer_id: Optional[str] = Field(default=None, description="Optional customer ID, e.g., cust_acme")
+
+    @field_validator("customer_id")
+    @classmethod
+    def blank_means_unknown(cls, value: str | None) -> str | None:
+        return value or None
 
 class TriageTicketResponse(BaseModel):
     id: int

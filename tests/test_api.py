@@ -63,3 +63,15 @@ def test_metrics(client, monkeypatch):
 
     assert res.status_code == 200
     assert res.json()["count"] == 1
+
+
+def test_empty_customer_id_means_unknown_customer(client, monkeypatch):
+    saved = []
+    monkeypatch.setattr(main, "run_triage_agent", lambda **kw: (DECISION, TRACE))
+    monkeypatch.setattr(main.tickets, "insert_ticket", lambda *a: saved.append(a) or
+                        {"id": 7, "customer_id": None, "status": "pending_approval"})
+
+    res = client.post("/triage", json={"raw_input": "webhooks down", "customer_id": ""})
+
+    assert res.status_code == 200
+    assert saved[0][1] is None
