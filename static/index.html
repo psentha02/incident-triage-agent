@@ -1,130 +1,358 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Enterprise Incident Triage Agent</title>
-  <script src="https://tailwindcss.com"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incident Triage Console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020; --panel: #141b2e; --raised: #1d263d; --line: #2a3452;
+      --text: #e6e9f2; --muted: #97a1bd; --accent: #6366f1;
+      --red: #f87171; --amber: #fbbf24; --blue: #60a5fa; --green: #34d399;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); overflow-wrap: anywhere;
+           font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 18px; margin: 0; }
+    h2 { font-size: 16px; margin: 24px 0 8px; }
+    h3 { font-size: 12px; margin: 16px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+             border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 16px; }
+    header h1 { margin-right: auto; }
+    button, select, textarea { font: inherit; color: inherit; background: var(--raised);
+             border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    button.primary, button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+    .banner { border: 1px solid var(--red); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; color: var(--red); }
+    .muted { color: var(--muted); }
+    form { display: grid; gap: 8px; margin-bottom: 16px; }
+    textarea { min-height: 80px; resize: vertical; width: 100%; }
+    select { max-width: 100%; }
+    .queue { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .list { display: grid; gap: 6px; max-height: 75vh; overflow-y: auto; padding: 2px; }
+    .row { display: grid; gap: 4px; text-align: left; width: 100%; background: var(--panel); }
+    .row[aria-current="true"] { border-color: var(--accent); background: var(--raised); }
+    .line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .line .end { margin-left: auto; }
+    .tag { border: 1px solid currentColor; border-radius: 4px; padding: 0 6px; font-size: 12px; font-weight: 700; }
+    .SEV1, .PAGE, .fail { color: var(--red); }
+    .SEV2 { color: var(--amber); }
+    .SEV3 { color: var(--blue); }
+    .ok { color: var(--green); }
+    .detail { max-height: 75vh; overflow-y: auto; }
+    .block { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin: 0; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+    .stat b { display: block; font-size: 22px; }
+    .cases { display: grid; gap: 8px; margin-top: 12px; }
+    .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 6px; }
+    @media (max-width: 800px) {
+      .queue { grid-template-columns: minmax(0, 1fr); }
+      .list { max-height: 40vh; }
+      .detail { max-height: none; }
+    }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
-  <div class="max-w-5xl mx-auto p-6">
-    <header class="flex justify-between items-center border-b border-slate-800 pb-4 mb-6">
-      <div>
-        <h1 class="text-2xl font-bold text-white">Incident Triage Agent</h1>
-        <p class="text-sm text-slate-400">Claude Sonnet + PostgreSQL/pgvector + Human-in-the-Loop</p>
-      </div>
-      <div class="space-x-2">
-        <button onclick="showTab('triage')" id="btn-triage" class="px-4 py-2 rounded bg-indigo-600 text-sm font-medium">Live Triage</button>
-        <button onclick="showTab('evals')" id="btn-evals" class="px-4 py-2 rounded bg-slate-800 text-sm font-medium">Eval Metrics</button>
-      </div>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Incident Triage Console</h1>
+      <button type="button" id="nav-queue" aria-pressed="true">Queue</button>
+      <button type="button" id="nav-performance" aria-pressed="false">AI Performance</button>
+      <button type="button" id="new-incident" class="primary" aria-expanded="false">New incident</button>
     </header>
 
-    <!-- TAB 1: LIVE TRIAGE -->
-    <div id="tab-triage">
-      <div class="bg-slate-900 border border-slate-800 rounded-lg p-5 mb-8">
-        <h2 class="text-lg font-semibold mb-3">Submit New Incident</h2>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-3">
-          <select id="customer-id" class="bg-slate-800 border border-slate-700 rounded p-2 text-sm">
-            <option value="cust_acme">cust_acme (Enterprise - 15m SLA)</option>
-            <option value="cust_stark">cust_stark (Enterprise - 15m SLA)</option>
-            <option value="cust_globex">cust_globex (Enterprise - 30m SLA)</option>
-            <option value="cust_initech">cust_initech (Growth - 120m SLA)</option>
-            <option value="cust_hobby">cust_hobby (Free - 24h SLA)</option>
-            <option value="">Unknown Customer</option>
-          </select>
-          <input id="raw-input" type="text" placeholder="Describe bug or paste error log..."
-            class="md:col-span-3 bg-slate-800 border border-slate-700 rounded p-2 text-sm" />
-        </div>
-        <button onclick="submitTicket()" id="submit-btn"
-          class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded text-sm font-semibold">
-          Run AI Triage
-        </button>
+    <div id="load-error" class="banner" role="alert" hidden></div>
+
+    <form id="incident-form" class="panel" hidden>
+      <label for="customer">Customer</label>
+      <select id="customer">
+        <option value="cust_acme">cust_acme (Enterprise - 15m SLA)</option>
+        <option value="cust_stark">cust_stark (Enterprise - 15m SLA)</option>
+        <option value="cust_globex">cust_globex (Enterprise - 30m SLA)</option>
+        <option value="cust_initech">cust_initech (Growth - 120m SLA)</option>
+        <option value="cust_hobby">cust_hobby (Free - 24h SLA)</option>
+        <option value="">Unknown customer</option>
+      </select>
+      <label for="report">Incident report</label>
+      <textarea id="report" placeholder="Describe the problem or paste an error log"></textarea>
+      <div id="form-error" class="banner" role="alert" hidden></div>
+      <div><button type="submit" id="submit" class="primary">Run AI triage</button></div>
+    </form>
+
+    <main id="view-queue">
+      <div id="notice" class="banner" role="status" hidden></div>
+      <p id="empty" class="panel muted" hidden>No tickets yet.</p>
+      <div class="queue">
+        <div id="list" class="list"></div>
+        <section id="detail" class="panel detail" hidden></section>
       </div>
+    </main>
 
-      <h2 class="text-lg font-semibold mb-3">Triage Queue (Human-in-the-Loop Gate)</h2>
-      <div id="tickets-list" class="space-y-4"></div>
-    </div>
-
-    <!-- TAB 2: EVAL BENCHMARKS -->
-    <div id="tab-evals" class="hidden">
-      <div id="eval-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"></div>
-      <div id="eval-cases" class="space-y-2"></div>
-    </div>
+    <main id="view-performance" hidden>
+      <h2>Live tickets</h2>
+      <p class="muted">Speed and cost of real runs. Accuracy is unknown here, because live tickets have no known correct answer.</p>
+      <div id="live" class="stats"></div>
+      <h2>Evals</h2>
+      <p class="muted">The last run of the test set, scored against known answers.</p>
+      <div id="eval-summary" class="stats"></div>
+      <div id="eval-cases" class="cases"></div>
+    </main>
   </div>
 
   <script>
-    function showTab(tab) {
-      document.getElementById('tab-triage').classList.toggle('hidden', tab !== 'triage');
-      document.getElementById('tab-evals').classList.toggle('hidden', tab !== 'evals');
-      document.getElementById('btn-triage').className = tab === 'triage' ? 'px-4 py-2 rounded bg-indigo-600 text-sm font-medium' : 'px-4 py-2 rounded bg-slate-800 text-sm font-medium';
-      document.getElementById('btn-evals').className = tab === 'evals' ? 'px-4 py-2 rounded bg-indigo-600 text-sm font-medium' : 'px-4 py-2 rounded bg-slate-800 text-sm font-medium';
-      if (tab === 'evals') loadEvals();
+    const REFRESH_MS = 15000;
+    const byId = (id) => document.getElementById(id);
+    const state = { tickets: [], selected: null, rendered: "", request: 0 };
+
+    // Every value is added as a text node, so ticket and model text is never parsed as markup.
+    function el(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children.filter((c) => c !== null && c !== undefined));
+      return node;
+    }
+
+    function setMessage(id, message) {
+      byId(id).textContent = message || "";
+      byId(id).hidden = !message;
+    }
+
+    function errorText(detail, status) {
+      if (Array.isArray(detail)) return detail.map((d) => d.msg).join(". ");
+      return detail || `Request failed (${status}).`;
+    }
+
+    async function api(path, options) {
+      let response;
+      try {
+        response = await fetch(path, options);
+      } catch {
+        throw Object.assign(new Error("Could not reach the server."), { status: 0 });
+      }
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw Object.assign(new Error(errorText(body && body.detail, response.status)), { status: response.status });
+      }
+      return body;
+    }
+
+    const formatAge = (s) =>
+      s < 3600 ? `${Math.floor(s / 60)}m` : s < 172800 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
+    const formatLatency = (ms) => (ms === null || ms === undefined ? "—" : `${(ms / 1000).toFixed(1)}s`);
+    const formatCost = (usd) => (usd === null || usd === undefined ? "—" : `$${usd.toFixed(4)}`);
+    const formatPercent = (pct) => (pct === null || pct === undefined ? "—" : `${pct}%`);
+    const formatList = (items) => (!items ? "not recorded" : items.length ? items.join(", ") : "none matched");
+    const customerName = (t) => t.customer_name || t.customer_id || "Unknown customer";
+    const tag = (text, kind) => el("span", { className: `tag ${kind}` }, text);
+
+    function ticketRow(t) {
+      const row = el("button", { type: "button", className: "row" },
+        el("span", { className: "line" },
+          tag(t.severity, t.severity),
+          t.requires_immediate_page ? tag("PAGE", "PAGE") : null,
+          el("strong", {}, `#${t.id}`),
+          el("span", { className: "muted end" }, formatAge(t.age_seconds))),
+        el("span", { className: "line" },
+          customerName(t),
+          t.status === "approved" ? el("span", { className: "ok end" }, "Approved") : null));
+      row.dataset.id = t.id;
+      row.setAttribute("aria-current", String(t.id === state.selected));
+      row.addEventListener("click", () => { state.selected = t.id; renderQueue(); });
+      return row;
+    }
+
+    function section(title, text) {
+      return [el("h3", {}, title), el("p", { className: "block" }, text)];
+    }
+
+    function detailNodes(t) {
+      const sla = t.customer_tier ? `${t.customer_tier} tier, ${t.sla_minutes}m SLA` : "No customer on record";
+      const paging = t.requires_immediate_page === null ? "Paging not recorded"
+        : t.requires_immediate_page ? "Immediate page required" : "No page required";
+      const nodes = [
+        el("div", { className: "line" }, tag(t.severity, t.severity), el("strong", {}, `#${t.id} ${customerName(t)}`),
+          el("span", { className: "muted end" }, t.assigned_team)),
+        el("p", { className: "muted" }, `${sla}. ${paging}.`),
+        ...section("Report", t.raw_input),
+        ...section("Affected services", t.affected_services ? t.affected_services.join(", ") || "none" : "not recorded"),
+        ...section("Matched runbooks", formatList(t.matched_runbook_ids)),
+        ...section("Root cause hypothesis", t.root_cause_hypothesis),
+        ...section("Draft customer response", t.draft_response),
+      ];
+      if (t.status !== "pending_approval") return [...nodes, el("p", { className: "ok" }, "Approved")];
+      const button = el("button", { type: "button", className: "primary" }, "Approve & Route");
+      button.addEventListener("click", () => approve(t.id, button));
+      return [...nodes, el("p", {}, button)];
+    }
+
+    function renderQueue() {
+      const list = byId("list");
+      const detail = byId("detail");
+      if (!state.tickets.some((t) => t.id === state.selected)) {
+        state.selected = state.tickets.length ? state.tickets[0].id : null;
+      }
+      const listScroll = list.scrollTop;
+      const focusedId = document.activeElement && document.activeElement.dataset.id;
+      list.replaceChildren(...state.tickets.map(ticketRow));
+      list.scrollTop = listScroll;
+      if (focusedId) list.querySelector(`[data-id="${Number(focusedId)}"]`)?.focus();
+      byId("empty").hidden = state.tickets.length > 0;
+
+      const ticket = state.tickets.find((t) => t.id === state.selected);
+      detail.hidden = !ticket;
+      // Rebuild the detail only when it changed, so a refresh keeps scroll and text selection.
+      const signature = ticket ? JSON.stringify({ ...ticket, age_seconds: 0 }) : "";
+      if (signature === state.rendered) return;
+      const sameTicket = state.rendered && ticket && JSON.parse(state.rendered).id === ticket.id;
+      const scroll = sameTicket ? detail.scrollTop : 0;
+      detail.replaceChildren(...(ticket ? detailNodes(ticket) : []));
+      detail.scrollTop = scroll;
+      state.rendered = signature;
     }
 
     async function loadTickets() {
-      const res = await fetch('/tickets');
-      const tickets = await res.json();
-      const container = document.getElementById('tickets-list');
-      container.innerHTML = tickets.map(t => `
-        <div class="bg-slate-900 border border-slate-800 rounded-lg p-5">
-          <div class="flex justify-between items-start mb-2">
-            <div class="flex items-center space-x-2">
-              <span class="px-2 py-0.5 rounded text-xs font-bold ${t.severity === 'SEV1' ? 'bg-red-900 text-red-200' : t.severity === 'SEV2' ? 'bg-amber-900 text-amber-200' : 'bg-blue-900 text-blue-200'}">${t.severity}</span>
-              <span class="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-300">${t.assigned_team}</span>
-              <span class="text-xs text-slate-400">Customer: ${t.customer_id || 'Unknown'}</span>
-            </div>
-            ${t.status === 'pending_approval'
-              ? `<button onclick="approveTicket(${t.id})" class="bg-indigo-600 hover:bg-indigo-500 px-3 py-1 rounded text-xs font-semibold">Approve & Route</button>`
-              : `<span class="text-xs font-semibold text-emerald-400">Approved</span>`}
-          </div>
-          <p class="text-sm text-slate-300 italic mb-2">"${t.raw_input}"</p>
-          <p class="text-xs text-slate-400 mb-2"><strong class="text-slate-200">Root Cause:</strong> ${t.root_cause_hypothesis}</p>
-          <div class="bg-slate-950 p-3 rounded border border-slate-800 text-xs text-slate-300">
-            <strong class="text-slate-400 block mb-1">Draft Customer Response:</strong>${t.draft_response}
-          </div>
-        </div>
-      `).join('');
+      const request = ++state.request;
+      try {
+        const tickets = await api("/tickets");
+        if (request !== state.request) return;
+        state.tickets = tickets;
+        setMessage("load-error", "");
+        renderQueue();
+      } catch (error) {
+        setMessage("load-error", `Could not load tickets. ${error.message}`);
+      }
     }
 
-    async function submitTicket() {
-      const rawInput = document.getElementById('raw-input').value.trim();
-      const customerId = document.getElementById('customer-id').value || null;
-      if (!rawInput) return;
-      const btn = document.getElementById('submit-btn');
-      btn.disabled = true; btn.innerText = 'Investigating...';
-      await fetch('/triage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ raw_input: rawInput, customer_id: customerId })
-      });
-      document.getElementById('raw-input').value = '';
-      btn.disabled = false; btn.innerText = 'Run AI Triage';
-      loadTickets();
+    async function approve(id, button) {
+      button.disabled = true;
+      setMessage("notice", "");
+      try {
+        await api(`/tickets/${id}/approve`, { method: "POST" });
+      } catch (error) {
+        setMessage("notice", `Ticket #${id}: ${error.message}`);
+        button.disabled = false;
+      }
+      await loadTickets();
     }
 
-    async function approveTicket(id) {
-      await fetch(`/tickets/${id}/approve`, { method: 'POST' });
-      loadTickets();
+    async function submitIncident(event) {
+      event.preventDefault();
+      const button = byId("submit");
+      button.disabled = true;
+      button.textContent = "Investigating...";
+      setMessage("form-error", "");
+      try {
+        const ticket = await api("/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ raw_input: byId("report").value.trim(), customer_id: byId("customer").value || null }),
+        });
+        byId("report").value = "";
+        toggleForm(false);
+        showView("queue");
+        state.selected = ticket.id;
+        await loadTickets();
+      } catch (error) {
+        setMessage("form-error", `Triage failed. ${error.message}`);
+      } finally {
+        button.disabled = false;
+        button.textContent = "Run AI triage";
+      }
+    }
+
+    function stat(label, value) {
+      return el("div", { className: "panel stat" }, el("span", { className: "muted" }, label), el("b", {}, value));
+    }
+
+    async function loadLive() {
+      try {
+        const m = await api("/metrics");
+        byId("live").replaceChildren(
+          stat("Tickets with recorded runs", m.count || "—"),
+          stat("Average latency", formatLatency(m.avg_latency_ms)),
+          stat("p95 latency", formatLatency(m.p95_latency_ms)),
+          stat("Average cost", formatCost(m.avg_cost_usd)),
+          stat("Total cost", formatCost(m.total_cost_usd)));
+        setMessage("load-error", "");
+      } catch (error) {
+        setMessage("load-error", `Could not load live figures. ${error.message}`);
+      }
+    }
+
+    function comparison(label, matched, expected, actual) {
+      return el("div", {},
+        el("h3", {}, label),
+        el("div", { className: matched ? "ok" : "fail" }, matched ? "Match" : "Mismatch"),
+        el("div", {}, `Expected: ${expected ?? "not recorded"}`),
+        el("div", {}, `Actual: ${actual}`));
+    }
+
+    function evalCase(r) {
+      const expected = r.expected || {};
+      return el("div", { className: "panel" },
+        el("div", { className: "line" },
+          tag(r.passed ? "PASS" : "FAIL", r.passed ? "ok" : "fail"),
+          el("strong", {}, r.id), r.description,
+          el("span", { className: "muted end" }, `${formatLatency(r.trace.latency_ms)} · ${formatCost(r.trace.cost_usd)}`)),
+        el("div", { className: "compare" },
+          comparison("Severity", r.checks.severity_match, expected.severity, r.actual.severity),
+          comparison("Team", r.checks.team_match, expected.team, r.actual.assigned_team),
+          comparison("Runbooks", r.checks.runbook_match, expected.runbook_id, formatList(r.actual.matched_runbook_ids))));
     }
 
     async function loadEvals() {
-      const res = await fetch('/evals/report');
-      const data = await res.json();
-      document.getElementById('eval-kpis').innerHTML = `
-        <div class="bg-slate-900 border border-slate-800 p-4 rounded"><div class="text-xs text-slate-400">Pass Rate</div><div class="text-2xl font-bold text-emerald-400">${data.pass_rate_pct}%</div></div>
-        <div class="bg-slate-900 border border-slate-800 p-4 rounded"><div class="text-xs text-slate-400">Runbook Recall</div><div class="text-2xl font-bold text-indigo-400">${data.runbook_recall_pct}%</div></div>
-        <div class="bg-slate-900 border border-slate-800 p-4 rounded"><div class="text-xs text-slate-400">Avg Latency</div><div class="text-2xl font-bold">${data.avg_latency_ms}ms</div></div>
-        <div class="bg-slate-900 border border-slate-800 p-4 rounded"><div class="text-xs text-slate-400">Avg Cost / Ticket</div><div class="text-2xl font-bold">$${data.avg_cost_usd}</div></div>
-      `;
-      document.getElementById('eval-cases').innerHTML = data.results.map(r => `
-        <div class="bg-slate-900 border border-slate-800 p-3 rounded flex justify-between items-center text-xs">
-          <div><span class="font-bold ${r.passed ? 'text-emerald-400' : 'text-red-400'}">[${r.passed ? 'PASS' : 'FAIL'}] ${r.id}</span> — ${r.description}</div>
-          <div class="text-slate-400">${r.trace.latency_ms}ms | $${r.trace.cost_usd}</div>
-        </div>
-      `).join('');
+      let report;
+      try {
+        report = await api("/evals/report");
+      } catch (error) {
+        if (error.status !== 404) return setMessage("load-error", `Could not load the eval report. ${error.message}`);
+        byId("eval-cases").replaceChildren();
+        return byId("eval-summary").replaceChildren(
+          el("p", { className: "muted" }, "No eval report found. Run python -m evals.run_evals."));
+      }
+      byId("eval-summary").replaceChildren(
+        stat(`Pass rate (${report.passed_cases}/${report.total_cases})`, formatPercent(report.pass_rate_pct)),
+        stat("Severity accuracy", formatPercent(report.severity_accuracy_pct)),
+        stat("Team accuracy", formatPercent(report.team_accuracy_pct)),
+        stat("Runbook recall", formatPercent(report.runbook_recall_pct)),
+        stat("Average latency", formatLatency(report.avg_latency_ms)),
+        stat("p95 latency", formatLatency(report.p95_latency_ms)),
+        stat("Average cost", formatCost(report.avg_cost_usd)),
+        stat("Total run cost", formatCost(report.total_eval_cost_usd)));
+      const cases = [...report.results].sort((a, b) => Number(a.passed) - Number(b.passed));
+      byId("eval-cases").replaceChildren(...cases.map(evalCase));
     }
 
-    loadTickets();
+    function refresh() {
+      if (!byId("view-queue").hidden) return loadTickets();
+      return Promise.all([loadLive(), loadEvals()]);
+    }
+
+    function showView(name) {
+      for (const view of ["queue", "performance"]) {
+        byId(`view-${view}`).hidden = view !== name;
+        byId(`nav-${view}`).setAttribute("aria-pressed", String(view === name));
+      }
+      refresh();
+    }
+
+    function toggleForm(open) {
+      byId("incident-form").hidden = !open;
+      byId("new-incident").setAttribute("aria-expanded", String(open));
+      if (open) byId("report").focus();
+    }
+
+    byId("nav-queue").addEventListener("click", () => showView("queue"));
+    byId("nav-performance").addEventListener("click", () => showView("performance"));
+    byId("new-incident").addEventListener("click", () => toggleForm(byId("incident-form").hidden));
+    byId("incident-form").addEventListener("submit", submitIncident);
+    setInterval(refresh, REFRESH_MS);
+    refresh();
   </script>
 </body>
 </html>

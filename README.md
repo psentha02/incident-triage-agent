@@ -2,7 +2,7 @@
 
 A FastAPI service that uses Claude with tool calling to triage incident reports. It looks up the customer, checks service health and searches past runbooks, then saves a ticket that waits for human approval.
 
-**Status:** early work in progress. There is a 10-case eval set but no unit tests. See [Known gaps](#known-gaps).
+**Status:** early work in progress. There is a 10-case eval set and a small unit test suite. See [Known gaps](#known-gaps).
 
 ## How it works
 
@@ -17,11 +17,13 @@ A FastAPI service that uses Claude with tool calling to triage incident reports.
 
 3. Claude returns a structured decision: severity, assigned team, affected services, root cause hypothesis, draft customer response, paging flag and matched runbook IDs.
 4. The ticket is saved as `pending_approval`.
-5. `POST /tickets/{ticket_id}/approve` marks it `approved`. Nothing is sent to the customer.
+5. `POST /tickets/{ticket_id}/approve` marks it `approved`. Nothing is sent to the customer. Approving twice returns 409.
+
+A `customer_id` that is not in the database is refused with 422 before Claude is called.
 
 The loop stops with an error after 5 model turns.
 
-Each run also produces a trace: model, turns, latency, input and output tokens, estimated cost and tools called. The eval report includes it; the API does not return or store it. Cost uses the per-token rates set in `app/agent.py`.
+Each run also produces a trace: model, turns, latency, input and output tokens, estimated cost and tools called. It is saved with the ticket and included in the eval report. Cost uses the per-token rates set in `app/agent.py`.
 
 ### Routing and severity
 
@@ -88,7 +90,7 @@ python scripts/seed_db.py         # creates the tables, adds 5 sample customers 
 python scripts/seed_runbooks.py   # creates the runbooks table, adds RB-101 to RB-108
 ```
 
-`seed_db.py` does not overwrite rows that already exist.
+`seed_db.py` does not overwrite rows that already exist. Run it again after updating, to add new columns to an existing database.
 
 ### 5. Run
 
@@ -96,7 +98,10 @@ python scripts/seed_runbooks.py   # creates the runbooks table, adds RB-101 to R
 uvicorn app.main:app --reload
 ```
 
-Interactive API docs are at http://127.0.0.1:8000/docs.
+Open http://127.0.0.1:8000/ for the operations console, or http://127.0.0.1:8000/docs for the API docs.
+
+- **Queue:** pending tickets, most urgent first, with the evidence for each and an approve button.
+- **AI Performance:** latency and cost of real runs, and accuracy from the last eval run. Expected values appear for reports made by the current `run_evals.py`.
 
 ## Usage
 
@@ -108,7 +113,18 @@ curl -X POST http://127.0.0.1:8000/triage \
 curl -X POST http://127.0.0.1:8000/tickets/1/approve
 ```
 
+`GET /tickets` lists the queue and `GET /metrics` returns live latency and cost.
+
 `GET /health` returns `{"status": "ok"}`. It does not check the database or the APIs.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests fake the database and Claude, so they are free to run.
 
 ## Evals
 
@@ -124,13 +140,18 @@ This runs the cases in `evals/golden_dataset.json` against the live APIs, so it 
 
 ```
 app/
-  main.py      FastAPI endpoints and ticket storage
+  main.py      FastAPI endpoints
+  tickets.py   Ticket SQL
+  metrics.py   Live latency and cost figures
   agent.py     Tool-calling loop and system prompt
   tools.py     Tool definitions and implementations
   schemas.py   Pydantic request, response and decision models
   config.py    Placeholder
   db.py        Placeholder
   models.py    Placeholder
+static/
+  index.html   Operations console
+tests/         Unit tests
 scripts/
   schema.sql         Table definitions (also embedded in seed_db.py)
   seed_runbooks.py   Creates and fills the runbooks table
@@ -145,6 +166,4 @@ evals/
 
 - **No authentication.** Anyone who can reach the API can create and approve tickets. Do not expose it publicly.
 - Error responses include internal exception text.
-- A `customer_id` that is not in the `customers` table makes `/triage` fail when the ticket is saved.
-- `affected_services`, `requires_immediate_page` and `matched_runbook_ids` are returned by the API but not saved.
 - The table definitions are duplicated in `scripts/schema.sql` and `scripts/seed_db.py`.
