@@ -35,6 +35,11 @@ CREATE TABLE IF NOT EXISTS triage_tickets (
     status VARCHAR(20) DEFAULT 'pending_approval',
     created_at TIMESTAMP DEFAULT NOW()
 );
+
+ALTER TABLE triage_tickets ADD COLUMN IF NOT EXISTS affected_services TEXT[];
+ALTER TABLE triage_tickets ADD COLUMN IF NOT EXISTS requires_immediate_page BOOLEAN;
+ALTER TABLE triage_tickets ADD COLUMN IF NOT EXISTS matched_runbook_ids TEXT[];
+ALTER TABLE triage_tickets ADD COLUMN IF NOT EXISTS trace JSONB;
 """
 
 SEED_SQL = """
