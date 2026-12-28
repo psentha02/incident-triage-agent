@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Incident Triage Agent</title>
+  <script src="https://tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-5xl mx-auto p-6">
+    <header class="flex justify-between items-center border-b border-slate-800 pb-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-white">Incident Triage Agent</h1>
+        <p class="text-sm text-slate-400">Claude Sonnet + PostgreSQL/pgvector + Human-in-the-Loop</p>
+      </div>
+      <div class="space-x-2">
+        <button onclick="showTab('triage')" id="btn-triage" class="px-4 py-2 rounded bg-indigo-600 text-sm font-medium">Live Triage</button>
+        <button onclick="showTab('evals')" id="btn-evals" class="px-4 py-2 rounded bg-slate-800 text-sm font-medium">Eval Metrics</button>
+      </div>
+    </header>
+
+    <!-- TAB 1: LIVE TRIAGE -->
+    <div id="tab-triage">
+      <div class="bg-slate-900 border border-slate-800 rounded-lg p-5 mb-8">
+        <h2 class="text-lg font-semibold mb-3">Submit New Incident</h2>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-3">
+          <select id="customer-id" class="bg-slate-800 border border-slate-700 rounded p-2 text-sm">
+            <option value="cust_acme">cust_acme (Enterprise - 15m SLA)</option>
+            <option value="cust_stark">cust_stark (Enterprise - 15m SLA)</option>
+            <option value="cust_globex">cust_globex (Enterprise - 30m SLA)</option>
+            <option value="cust_initech">cust_initech (Growth - 120m SLA)</option>
+            <option value="cust_hobby">cust_hobby (Free - 24h SLA)</option>
+            <option value="">Unknown Customer</option>
+          </select>
+          <input id="raw-input" type="text" placeholder="Describe bug or paste error log..."
+            class="md:col-span-3 bg-slate-800 border border-slate-700 rounded p-2 text-sm" />
+        </div>
+        <button onclick="submitTicket()" id="submit-btn"
+          class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded text-sm font-semibold">
+          Run AI Triage
+        </button>
+      </div>
+
+      <h2 class="text-lg font-semibold mb-3">Triage Queue (Human-in-the-Loop Gate)</h2>
+      <div id="tickets-list" class="space-y-4"></div>
+    </div>
+
+    <!-- TAB 2: EVAL BENCHMARKS -->
+    <div id="tab-evals" class="hidden">
+      <div id="eval-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"></div>
+      <div id="eval-cases" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <script>
+    function showTab(tab) {
+      document.getElementById('tab-triage').classList.toggle('hidden', tab !== 'triage');
+      document.getElementById('tab-evals').classList.toggle('hidden', tab !== 'evals');
+      document.getElementById('btn-triage').className = tab === 'triage' ? 'px-4 py-2 rounded bg-indigo-600 text-sm font-medium' : 'px-4 py-2 rounded bg-slate-800 text-sm font-medium';
+      document.getElementById('btn-evals').className = tab === 'evals' ? 'px-4 py-2 rounded bg-indigo-600 text-sm font-medium' : 'px-4 py-2 rounded bg-slate-800 text-sm font-medium';
+      if (tab === 'evals') loadEvals();
+    }
+
+    async function loadTickets() {
+      const res = await fetch('/tickets');
+      const tickets = await res.json();
+      const container = document.getElementById('tickets-list');
+      container.innerHTML = tickets.map(t => `
+        <div class="bg-slate-900 border border-slate-800 rounded-lg p-5">
+          <div class="flex justify-between items-start mb-2">
+            <div class="flex items-center space-x-2">
+              <span class="px-2 py-0.5 rounded text-xs font-bold ${t.severity === 'SEV1' ? 'bg-red-900 text-red-200' : t.severity === 'SEV2' ? 'bg-amber-900 text-amber-200' : 'bg-blue-900 text-blue-200'}">${t.severity}</span>
+              <span class="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-300">${t.assigned_team}</span>
+              <span class="text-xs text-slate-400">Customer: ${t.customer_id || 'Unknown'}</span>
+            </div>
+            ${t.status === 'pending_approval'
+              ? `<button onclick="approveTicket(${t.id})" class="bg-indigo-600 hover:bg-indigo-500 px-3 py-1 rounded text-xs font-semibold">Approve & Route</button>`
+              : `<span class="text-xs font-semibold text-emerald-400">Approved</span>`}
+          </div>
+          <p class="text-sm text-slate-300 italic mb-2">"${t.raw_input}"</p>
+          <p class="text-xs text-slate-400 mb-2"><strong class="text-slate-200">Root Cause:</strong> ${t.root_cause_hypothesis}</p>
+          <div class="bg-slate-950 p-3 rounded border border-slate-800 text-xs text-slate-300">
+            <strong class="text-slate-400 block mb-1">Draft Customer Response:</strong>${t.draft_response}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function submitTicket() {
+      const rawInput = document.getElementById('raw-input').value.trim();
+      const customerId = document.getElementById('customer-id').value || null;
+      if (!rawInput) return;
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true; btn.innerText = 'Investigating...';
+      await fetch('/triage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ raw_input: rawInput, customer_id: customerId })
+      });
+      document.getElementById('raw-input').value = '';
+      btn.disabled = false; btn.innerText = 'Run AI Triage';
+      loadTickets();
+    }
+
+    async function approveTicket(id) {
+      await fetch(`/tickets/${id}/approve`, { method: 'POST' });
+      loadTickets();
+    }
+
+    async function loadEvals() {
+      const res = await fetch('/evals/report');
+      const data = await res.json();
+      document.getElementById('eval-kpis').innerHTML = `
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded"><div class="text-xs text-slate-400">Pass Rate</div><div class="text-2xl font-bold text-emerald-400">${data.pass_rate_pct}%</div></div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded"><div class="text-xs text-slate-400">Runbook Recall</div><div class="text-2xl font-bold text-indigo-400">${data.runbook_recall_pct}%</div></div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded"><div class="text-xs text-slate-400">Avg Latency</div><div class="text-2xl font-bold">${data.avg_latency_ms}ms</div></div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded"><div class="text-xs text-slate-400">Avg Cost / Ticket</div><div class="text-2xl font-bold">$${data.avg_cost_usd}</div></div>
+      `;
+      document.getElementById('eval-cases').innerHTML = data.results.map(r => `
+        <div class="bg-slate-900 border border-slate-800 p-3 rounded flex justify-between items-center text-xs">
+          <div><span class="font-bold ${r.passed ? 'text-emerald-400' : 'text-red-400'}">[${r.passed ? 'PASS' : 'FAIL'}] ${r.id}</span> — ${r.description}</div>
+          <div class="text-slate-400">${r.trace.latency_ms}ms | $${r.trace.cost_usd}</div>
+        </div>
+      `).join('');
+    }
+
+    loadTickets();
+  </script>
+</body>
+</html>
