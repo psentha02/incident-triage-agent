@@ -2,8 +2,6 @@
 
 A FastAPI service that uses Claude with tool calling to triage incident reports. It looks up the customer, checks service health and searches past runbooks, then saves a ticket that waits for human approval.
 
-**Status:** early work in progress. There is a 10-case eval set and a small unit test suite. See [Known gaps](#known-gaps).
-
 ## How it works
 
 1. `POST /triage` receives a raw report and an optional customer ID.
