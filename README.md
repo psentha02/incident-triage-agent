@@ -51,9 +51,27 @@ These rules live in the system prompt in `app/agent.py`, so the model applies th
 - **Services:** `auth-service`, `billing-api`, `core-ingest`, `webhook-worker`, `analytics-db`
 - **Teams:** `platform-infra`, `auth-security`, `billing`, `core-api`
 
-## Setup
+## Quick start with Docker
 
-You need Python 3, Docker, an Anthropic API key and a Voyage AI API key.
+You need Docker, an Anthropic API key and a Voyage AI API key.
+
+```bash
+cp .env.example .env    # then fill in the values
+docker compose up -d --build --wait
+docker compose exec api python scripts/seed_db.py
+docker compose exec api python scripts/seed_runbooks.py
+```
+
+Open http://127.0.0.1:8000/.
+
+- Set `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` to any values. Use only letters and numbers in the password, because it goes into a connection URL.
+- Compose sets `DATABASE_URL` for the API container, so the value in `.env` is only used when running outside Docker.
+- The code is copied into the image. After changing it, run `docker compose up -d --build`.
+- The API and database listen on your machine only.
+
+## Local development
+
+To run the API outside Docker you need Python 3.12 or later (the image uses 3.13).
 
 ### 1. Install dependencies
 
@@ -80,7 +98,7 @@ cp .env.example .env
 ### 3. Start the database
 
 ```bash
-docker compose up -d --wait
+docker compose up -d --wait db
 ```
 
 ### 4. Seed data
@@ -149,6 +167,8 @@ app/
   config.py    Placeholder
   db.py        Placeholder
   models.py    Placeholder
+Dockerfile     API image
+docker-compose.yml   Database and API services
 static/
   index.html   Operations console
 tests/         Unit tests
