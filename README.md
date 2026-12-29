@@ -162,9 +162,6 @@ app/
   agent.py     Tool-calling loop and system prompt
   tools.py     Tool definitions and implementations
   schemas.py   Pydantic request, response and decision models
-  config.py    Placeholder
-  db.py        Placeholder
-  models.py    Placeholder
 Dockerfile     API image
 docker-compose.yml   Database and API services
 static/
@@ -185,3 +182,7 @@ evals/
 - **No authentication.** Anyone who can reach the API can create and approve tickets. Do not expose it publicly.
 - Error responses include internal exception text.
 - The table definitions are duplicated in `scripts/schema.sql` and `scripts/seed_db.py`.
+
+## License
+
+[MIT](LICENSE)
